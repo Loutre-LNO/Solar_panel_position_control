@@ -5,7 +5,7 @@
 // Programme Principal
 // 
 // Auteur: Noël UTTER
-// Date de la version: 16/04/2022
+// Date de la version: 28/12/2024
 // 
 // Principe: Asservissement en azimut et en élévation
 // - Un moteur sur chaque axe avec des fins de course début et fin directement sur le moteur (non gérés dans le programme)
@@ -19,7 +19,7 @@
 // ************************************************************************
 // ************************************************************************
 
-#include <DS3231.h>
+#include "RTClib.h"
 #include <Wire.h> 
 #include <LiquidCrystal_I2C.h>
 #include <avr/wdt.h>              // Watchdog
@@ -71,7 +71,8 @@
 // Variables
 bool refreshAzimut;                  // Flag pour indiquer si on doit rafraichir l'affichage de l'azimut
 bool refreshElevation;               // Flag pour indiquer si on doit rafraichir l'affichage du elevation
-bool etatLCD;                        // Etat de la l'éclairage du LCD
+bool etatLCD;                        // Etat de l'éclairage du LCD
+bool doInit;                         // Flag pour indiquer si on doit faire une initialisation
 
 byte moteurAzimut;                   // Etat du moteur azimut
 byte moteurElevation;                // Etat du moteur elevation
@@ -91,8 +92,8 @@ bool valElevationA;                  // Etat de l'entrée encodeur élévation A
 bool posAnemometre;                  // Etat de l'entrée anémomètre
 
 String commande;
-Time t;                              // Date et heure courante
-DS3231 rtc(SDA, SCL);                // Horloge DS3231 sur I2C
+DateTime t;                          // Date et heure courante
+RTC_DS3231 rtc;                      // Horloge DS3231 sur I2C
 LiquidCrystal_I2C lcd(0x27,20,4);    // Afficheur I2C de 4 lignes sur 20 colonnes, adresse 0x27
 
 
@@ -167,6 +168,7 @@ void setup()
   refreshAzimut = true;
   refreshElevation = true;
   etatLCD = false;
+  doInit = false;
   posAnemometre = digitalRead(IN_ANEMOMETRE);
   nbImpulsionsAnemometre = 0;
   dureeDepassement = 0;
@@ -203,36 +205,35 @@ void loop()
   if (lit_heure())            // Lecture de l'horloge (La fonction retourne vrai si la seconde a changé)
   {
     traiteAnemometre();
-    if ((t.hour == HEURE_INIT) && (t.min == 0) && (t.sec == 0))
+    if ((t.hour() == HEURE_INIT) && (t.minute() == 0) && (t.second() == 0))
+      doInit = true;          // On est à l'heure programmée de l'initialisation -> On lève le flag d'initialisation
+    if ((doInit) && (delaiSecurite == 0)) // On doit faire une initalisation et on n'est pas en mise en sécurité
     {
-      if (delaiSecurite == 0)  // Seulement si on n'est pas en mise en sécurité
-      {
-        // Initialisation physique tous les jours à heure fixe
-        // Reset de l'arduino en utilisant le watchdog et une boucle infinie
-        wdt_disable();
-        wdt_enable(WDTO_15MS);
-        for(;;);
-      }
+      // Initialisation physique tous les jours à heure fixe
+      // Reset de l'arduino en utilisant le watchdog et une boucle infinie
+      wdt_disable();
+      wdt_enable(WDTO_15MS);
+      for(;;);
     }
     else
     {
       afficheHeure();        // Mise à jour de l'affichage de l'heure
       // Recherche de la consigne de position dans le tableau
-      if (t.date > 6)
-        m = t.mon;           // Entre le 6 et la fin du mois, on prend la valeur du mois courant (cause: table faite au 21 de chaque mois)
+      if (t.day() > 6)
+        m = t.month();           // Entre le 6 et la fin du mois, on prend la valeur du mois courant (cause: table faite au 21 de chaque mois)
       else
       {                      // Avant le 7, on prend le mois précédent
-        if (t.mon > 1)
-          m = t.mon - 1;     // A partir de fevrier, on prend le mois précédent
+        if (t.month() > 1)
+          m = t.month() - 1;     // A partir de fevrier, on prend le mois précédent
         else
           m = 12;            // Si on est en janvier, on prend décembre
       }
-      if (t.min < 30) 
-        h = t.hour;          // Avant la demie, on prend l'heure courante
+      if (t.minute() < 30) 
+        h = t.hour();          // Avant la demie, on prend l'heure courante
       else
       {
-        if (t.hour < 23)
-          h = t.hour + 1;   // A partir de la demie, on prend l'heure suivante
+        if (t.hour() < 23)
+          h = t.hour() + 1;   // A partir de la demie, on prend l'heure suivante
         else
           h = 0;            // A 23h, on prend 0h
       }
@@ -246,7 +247,6 @@ void loop()
       {
         // De 23h à 6h: On ne change pas la consigne
       }
-
       if (delaiSecurite > 0)
       {
         // On est en situation de mise en sécurité
@@ -302,17 +302,17 @@ void afficheHeure()
   if (delaiSecurite == 0)
   {
     // Affichage normal
-    lcd.print(nbEnChaine(t.date, 2,0));
+    lcd.print(nbEnChaine(t.day(), 2,0));
     lcd.print("/");
-    lcd.print(nbEnChaine(t.mon, 2,0));
+    lcd.print(nbEnChaine(t.month(), 2,0));
 //    lcd.print("/");
 //    lcd.print(nbEnChaine(t.year, 4,0));
     lcd.print("  ");
-    lcd.print(nbEnChaine(t.hour, 2,0));
+    lcd.print(nbEnChaine(t.hour(), 2,0));
     lcd.print(":");
-    lcd.print(nbEnChaine(t.min, 2,0));
+    lcd.print(nbEnChaine(t.minute(), 2,0));
     lcd.print(":");
-    lcd.print(nbEnChaine(t.sec,2,0));
+    lcd.print(nbEnChaine(t.second(),2,0));
     lcd.print("  ");
     lcd.print(nbEnChaine(nbImpulsionsAnemometreAff,3,0));
   }
@@ -362,8 +362,8 @@ void afficheElevation()
 // --------------------------------------------------
 bool lit_heure()
 {
-  Time new_t = rtc.getTime();
-  if (t.sec != new_t.sec)
+  DateTime new_t = rtc.now();
+  if (t.second() != new_t.second())
   {
     t = new_t;
     return true;
@@ -634,54 +634,23 @@ void initPosition()
 void traiteCommande()
 {
   allumeLCD();
-  if ((commande.substring(0,1) == "h") and (commande.length() == 3) and (isDigit(commande[1])) and (isDigit(commande[2])) and (commande.substring(1,3).toInt() >= 0) and (commande.substring(1,3).toInt() < 24))
+  if ((commande.substring(0,8) == F("DATETIME")) && (commande.length() == 22))        // Mise à l'heure
   {
     // Réglage de l'heure
-    Serial.println("Heure: " + commande.substring(1,3));
-    rtc.setTime(commande.substring(1,3).toInt(), t.min, 0);
+    Serial.println("Date/Heure: " + commande.substring(8,22));
+    // Réglage du RTC externe
+    rtc.adjust(DateTime(commande.substring(8,12).toInt(), commande.substring(12,14).toInt(), commande.substring(14,16).toInt(), commande.substring(16,18).toInt(), commande.substring(18,20).toInt(), commande.substring(20,22).toInt()));
     refreshAzimut = true;
     refreshElevation = true;
   }
-  else if ((commande.substring(0,1) == "m") and (commande.length() == 3) and (isDigit(commande[1])) and (isDigit(commande[2])) and (commande.substring(1,3).toInt() >= 0) and (commande.substring(1,3).toInt() < 60))
-  {
-    // Réglage des minutes
-    Serial.println("Minute: " + commande.substring(1,3));
-    rtc.setTime(t.hour, commande.substring(1,3).toInt(), 0);
-    refreshAzimut = true;
-    refreshElevation = true;
-  }
-  else if ((commande.substring(0,1) == "j") and (commande.length() == 3) and (isDigit(commande[1])) and (isDigit(commande[2])) and (commande.substring(1,3).toInt() > 0) and (commande.substring(1,3).toInt() < 32))
-  {
-    // Réglage des jours
-    Serial.println("Jour: " + commande.substring(1,3));
-    rtc.setDate(commande.substring(1,3).toInt(), t.mon, t.year);
-    refreshAzimut = true;
-    refreshElevation = true;
-  }
-  else if ((commande.substring(0,1) == "o") and (commande.length() == 3) and (isDigit(commande[1])) and (isDigit(commande[2])) and (commande.substring(1,3).toInt() > 0) and (commande.substring(1,3).toInt() < 13))
-  {
-    // Réglage du mois
-    Serial.println("Mois: " + commande.substring(1,3));
-    rtc.setDate(t.date, commande.substring(1,3).toInt(), t.year);
-    refreshAzimut = true;
-    refreshElevation = true;
-  }
-  else if ((commande.substring(0,1) == "a") and (commande.length() == 5) and (isDigit(commande[1])) and (isDigit(commande[2])) and (isDigit(commande[3])) and (isDigit(commande[4])) and (commande.substring(1,5).toInt() > 0))
-  {
-    // Réglage de l'année
-    Serial.println("Année: " + commande.substring(1,5));
-    rtc.setDate(t.date, t.mon, commande.substring(1,5).toInt());
-    refreshAzimut = true;
-    refreshElevation = true;
-  }
-  else if (commande.substring(0,1) == "v")
+  else if (commande.substring(0,7) == "SHOWVAL")
   {
     // Affichage des valeurs courantes
     trace("");
     Serial.println("Azimut:    " + String(valAzimut) + " (consigne: " + String(consigneAzimut) + ")");
     Serial.println("Elévation: " + String(valElevation) + " (consigne: " + String(consigneElevation) + ")");
   }
-  else if (commande.substring(0,1) == "i")
+  else if (commande.substring(0,4) == "INIT")
   {
     // Initialisation position
     initPosition();
@@ -690,13 +659,9 @@ void traiteCommande()
   {
     // Commande inconnue
     Serial.println(F("******** Commande incorrecte ********"));
-    Serial.println(F("  hHH    réglage de l'heure HH"));
-    Serial.println(F("  mMM    réglage des minutes MM"));
-    Serial.println(F("  jJJ    réglage du jour JJ"));
-    Serial.println(F("  oOO    réglage du mois OO"));
-    Serial.println(F("  aAAAA  réglage de l'année AAAA"));
-    Serial.println(F("  v      affichage valeurs courantes"));
-    Serial.println(F("  i      force initialisation"));
+    Serial.println(F("  DATETIMEYYYYMMDDhhmmss réglage de la date et de l'heure"));
+    Serial.println(F("  SHOWVAL                affichage valeurs courantes"));
+    Serial.println(F("  INIT                   force initialisation"));
     Serial.println(F("*************************************"));
   }
 }
@@ -748,7 +713,7 @@ String nbEnChaine(unsigned int nb, byte ent, byte dec)
 // -------------------------
 void trace(String s)
 {
-  Serial.println(nbEnChaine(t.date, 2,0) + "/" + nbEnChaine(t.mon, 2,0) + "/" + nbEnChaine(t.year, 4,0) + " " + nbEnChaine(t.hour, 2,0) + ":" + nbEnChaine(t.min, 2,0) + ":" + nbEnChaine(t.sec,2,0) + "  " + s);
+  Serial.println(nbEnChaine(t.day(), 2,0) + "/" + nbEnChaine(t.month(), 2,0) + "/" + nbEnChaine(t.year(), 4,0) + " " + nbEnChaine(t.hour(), 2,0) + ":" + nbEnChaine(t.minute(), 2,0) + ":" + nbEnChaine(t.second(),2,0) + "  " + s);
 }
 
 // ---------------
