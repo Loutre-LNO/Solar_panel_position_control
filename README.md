@@ -24,6 +24,10 @@ Throughout the day, the position of the panel is compared with a setpoint table,
 - A serial link allows some interaction with the system.
 
 
+### Versions
+- [Version A - Arduino](Version%20A%20-%20Arduino): the original system (Arduino, relay module, DS3231 module).
+- [Version B - ESP32](Version%20B%20-%20ESP32): same control logic on an ESP32 DevKit, with NTP time sync, a supervision web page, OTA updates and a dedicated KiCad board (schematic, routed PCB, JLCPCB fabrication files). Documentation in French.
+
 ![Photo1](Photos/photo_panneau.jpg)
 
 ![Photo2](Photos/photo_montage.jpg)

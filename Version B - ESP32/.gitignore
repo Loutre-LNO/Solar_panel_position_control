@@ -1,0 +1,11 @@
+# Identifiants WiFi personnels (voir Src/Panneau_Solaire_ESP32/secrets_exemple.h)
+secrets.h
+
+# Fichiers locaux et sauvegardes KiCad
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.lck
+_autosave-*
+~*.lck
+.history/

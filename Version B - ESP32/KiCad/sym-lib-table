@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "Panneau_Solaire") (type "KiCad") (uri "${KIPRJMOD}/Panneau_Solaire.kicad_sym") (options "") (descr "Symboles du projet"))
+)
