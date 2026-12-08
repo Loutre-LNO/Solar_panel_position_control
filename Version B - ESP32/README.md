@@ -105,7 +105,6 @@ Ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pro`. La version imprimable du schéma
   | J2 codeur azimut (XH4) | +5V | A | B | GND |
   | J3 codeur élévation (XH4) | +5V | A | B | GND |
   | J4 anémomètre (XH3) | +5V | signal | GND | |
-  | J6 LED vent déportée (XH2) | anode (330 Ω sur la carte) | GND | | |
 
   Codeurs utilisés : **RESW20D-50-201-1** : série REC/RES de Nidec Components, codeurs optiques, 50 impulsions par tour, voies A et B en quadrature, 5 V ± 5 %, 50 mA maximum, sortie 5 V avec rappel interne de 4,7 kΩ, 200 Hz maximum.
   - Fils du codeur vers le JST-XH4 : rouge sur 1 (+5V), blanc sur 2 (A), vert sur 3 (B), noir sur 4 (GND).
@@ -120,7 +119,7 @@ Ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pro`. La version imprimable du schéma
   | +12V (commun des bobines) | azimut − | azimut + | élévation − | élévation + |
 
   Chaque bobine se branche entre J7-1 et sa sortie. Un ULN2003A accepte 500 mA par sortie : largement de quoi alimenter des bobines de relais 12 V (en général 30 à 80 mA).
-- LED vent (sur la carte et sur J6), connecteur d'extension J12 (3V3, GPIO 16, 17, 18, 19, 23, 33, GND).
+- LED vent D4 (sur la carte), connecteur d'extension J12 (3V3, GPIO 16, 17, 18, 19, 23, 33, GND).
 - **Points de test** TP1 à TP4 (+12V, +5V, +3V3, GND) pour contrôler chaque carte à la mise sous tension.
 - Pas d'afficheur ni de bouton : tout passe par la page web.
 
@@ -137,7 +136,7 @@ Ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pro`. La version imprimable du schéma
 
 ### État
 - **Schéma** : complet, contrôle électrique (ERC) sans erreur ni avertissement, uniquement des composants traversants.
-- **PCB** : placé et routé (rév. B1), contrôle DRC sans erreur, sans piste manquante et conforme au schéma.
+- **PCB** : placé et routé (rév. B2 : LED vent déportée supprimée, LED en 5 mm, points de test sur le bord gauche), contrôle DRC sans erreur, sans piste manquante et conforme au schéma.
   - Carte 125 × 80 mm, 2 couches, épaisseur standard 1,6 mm.
   - 4 trous de fixation M3 à 4 mm des bords : **entraxe 117 × 72 mm**.
   - Plan de masse sur les deux faces.
@@ -146,7 +145,7 @@ Ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pro`. La version imprimable du schéma
   - Disposition :
     - alimentation à gauche (entrée 12 V par le bord gauche) ;
     - connecteurs des capteurs en haut ;
-    - bornier des relais en bas à gauche ;
+    - bornier des relais en bas à gauche, avec ses 4 LED en carré et les points de test au-dessus, sur le bord ;
     - DevKit sur le bord droit, prise USB vers le bas ;
     - module DS3231 couché au-dessus de la carte, dans le cadre sérigraphié.
   - Routage fait avec Freerouting, puis contrôlé dans KiCad. Pour le modifier, ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pcb`, puis relancer le remplissage des zones (touche B) et la DRC.
@@ -161,7 +160,7 @@ Ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pro`. La version imprimable du schéma
 ### Commande chez JLCPCB
 1. Sur jlcpcb.com, « Order now », déposer `Fabrication/Panneau_Solaire_ESP32_JLCPCB.zip`. Les dimensions (125 × 80 mm) et le nombre de couches (2) sont lus automatiquement.
 2. Garder les options par défaut : FR-4, 1,6 mm, cuivre 1 oz, finition HASL. La couleur est libre.
-3. Vérifier l'aperçu Gerber du site : 4 trous dans les coins, sérigraphie lisible.
+3. Vérifier l'aperçu Gerber du site : 4 trous dans les coins, sérigraphie lisible. Les petits points sur certaines pistes sont des vias (trous métallisés de 0,4 mm reliant les deux faces, couverts de vernis) : laisser l'option « Via Covering » sur « Tented ».
 4. Composants : la nomenclature est dans `Docs/Nomenclature.csv`. Les supports conseillés sont :
    - un support DIP-16 pour le ULN2003A ;
    - deux barrettes femelles 1×19 au pas de 2,54 mm pour le DevKit ;
@@ -170,7 +169,7 @@ Ouvrir `KiCad/Panneau_Solaire_ESP32.kicad_pro`. La version imprimable du schéma
    - le DevKitC-32UE ;
    - un câble u.FL (IPEX) vers SMA et une antenne WiFi 2,4 GHz SMA ;
    - le module DS3231 et sa pile CR2032 ;
-   - des boîtiers JST XHP-4 (2), XHP-3 (1) et XHP-2 (1), avec une quinzaine de contacts SXH-001T-P0.6 ;
+   - des boîtiers JST XHP-4 (2) et XHP-3 (1), avec une quinzaine de contacts SXH-001T-P0.6 ;
    - 4 vis M3 et leurs entretoises.
 
 Les fichiers de fabrication se régénèrent depuis KiCad (Fichier > Fabrication > Gerbers, couches cuivre, masque, sérigraphie et Edge.Cuts, plus le fichier de perçage Excellon), ou avec `kicad-cli pcb export gerbers` et `kicad-cli pcb export drill`.
