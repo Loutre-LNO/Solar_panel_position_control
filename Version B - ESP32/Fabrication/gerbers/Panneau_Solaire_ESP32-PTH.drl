@@ -1,7 +1,7 @@
 M48
-; DRILL file KiCad 10.0.5 date 2026-12-08T10:16:47
+; DRILL file KiCad 10.0.5 date 2026-12-08T11:06:45
 ; FORMAT={-:-/ absolute / metric / decimal}
-; #@! TF.CreationDate,2026-12-08T10:16:47+01:00
+; #@! TF.CreationDate,2026-12-08T11:06:45+01:00
 ; #@! TF.GenerationSoftware,Kicad,Pcbnew,10.0.5
 ; #@! TF.FileFunction,Plated,1,2,PTH
 FMAT,2
@@ -9,36 +9,33 @@ METRIC
 ; #@! TA.AperFunction,Plated,PTH,ViaDrill
 T1C0.400
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T2C0.710
+T2C0.800
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T3C0.800
+T3C0.900
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T4C0.900
+T4C0.950
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T5C0.950
+T5C1.000
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T6C1.000
+T6C1.100
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T7C1.100
+T7C1.200
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T8C1.200
+T8C1.300
 ; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T9C1.300
-; #@! TA.AperFunction,Plated,PTH,ComponentDrill
-T10C1.600
+T9C1.600
 %
 G90
 G05
 T1
-X116.087Y-97.514
-X139.855Y-73.355
-X141.084Y-80.944
-X141.686Y-75.859
-X160.641Y-82.503
+X137.527Y-102.609
+X141.42Y-76.252
+X142.365Y-78.677
+X144.457Y-75.452
+X162.827Y-110.15
+X163.74Y-83.773
+X164.17Y-84.97
 T2
-X64.5Y-59.5
-X69.6Y-60.7
-T3
 X53.0Y-86.0
 X53.0Y-96.5
 X55.0Y-78.0
@@ -125,7 +122,7 @@ X135.6Y-61.5
 X135.6Y-66.5
 X138.6Y-61.5
 X138.6Y-69.12
-T4
+T3
 X67.0Y-96.5
 X69.54Y-96.5
 X88.5Y-115.5
@@ -140,7 +137,7 @@ X97.5Y-115.5
 X97.5Y-122.5
 X100.04Y-115.5
 X100.04Y-122.5
-T5
+T4
 X81.0Y-55.5
 X83.5Y-55.5
 X86.0Y-55.5
@@ -152,14 +149,16 @@ X104.5Y-55.5
 X113.0Y-55.5
 X115.5Y-55.5
 X118.0Y-55.5
-T6
+T5
 X54.0Y-103.0
 X54.0Y-107.0
 X54.0Y-111.0
 X54.0Y-115.0
 X63.0Y-90.0
+X65.5Y-59.5
 X65.54Y-90.0
 X68.08Y-90.0
+X70.58Y-59.5
 X139.0Y-75.0
 X139.0Y-77.54
 X139.0Y-80.08
@@ -212,13 +211,13 @@ X172.64Y-103.8
 X172.64Y-106.34
 X172.64Y-108.88
 X172.64Y-111.42
-T7
+T6
 X118.0Y-99.5
 X128.16Y-99.5
-T8
+T7
 X71.5Y-64.5
 X71.5Y-77.2
-T9
+T8
 X55.6Y-63.0
 X55.6Y-68.08
 X62.0Y-124.5
@@ -226,7 +225,7 @@ X67.08Y-124.5
 X72.16Y-124.5
 X77.24Y-124.5
 X82.32Y-124.5
-T10
+T9
 X65.0Y-64.5
 X65.0Y-79.74
 M30

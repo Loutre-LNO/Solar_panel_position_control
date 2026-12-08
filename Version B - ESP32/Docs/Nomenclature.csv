@@ -12,7 +12,7 @@
 "D6","Orange (état)","LED_THT:LED_D5.0mm","1"
 "D10,D11,D12,D13,D14","BAT43","Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal","5"
 "D20,D21,D22,D23","Jaune","LED_THT:LED_D5.0mm","4"
-"F1","MF-RHT100","Fuse:Fuse_Bourns_MF-RHT100","1"
+"F1","PTC 1,1A 30V","Panneau_Solaire:Fuse_PTC_Radial_P5.08mm","1"
 "J1","Entrée 12V","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal","1"
 "J2","Codeur azimut","Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical","1"
 "J3","Codeur élévation","Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical","1"
