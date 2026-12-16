@@ -14,7 +14,7 @@ Contraintes de la carte : **2 couches au maximum, composants traversants uniquem
 | Mise à jour du programme | Câble USB | Câble USB ou **WiFi (OTA)** depuis l'IDE Arduino |
 | Initialisation quotidienne | Redémarrage de l'Arduino, programme bloqué 2 min | Sans redémarrage ; le WiFi et la page web restent actifs |
 | Codeurs | Lecture dans la boucle principale | Tâche dédiée, une lecture par milliseconde : aucun pas perdu si la page web occupe la boucle |
-| Sécurités | — | Moteur arrêté s'il tourne 30 s sans impulsion de son codeur ; moteurs arrêtés si l'heure est incohérente ou non réglée |
+| Sécurités | — | Moteur arrêté s'il tourne 30 s sans impulsion de son codeur ; moteurs arrêtés si l'heure est incohérente ou non réglée ; bouton « Arrêt des moteurs » sur la page |
 | Anémomètre | Lecture en boucle | Comptage par interruption, anti-rebond de 1 ms |
 | Relais | Module relais 5 V, qui commande les relais 12 V de l'installation | Plus de relais 5 V : un ULN2003A sur la carte commande directement les bobines des relais 12 V (sortie à l'état haut = relais collé) |
 | Port série | 19200 bauds, commandes | 115200 bauds, traces seulement (diagnostic par câble USB) |
@@ -31,7 +31,7 @@ Version B - ESP32/
 │   └── secrets_exemple.h           modèle des identifiants WiFi (à copier en secrets.h)
 ├── KiCad/                          projet KiCad 10 (schéma, PCB, bibliothèques du projet)
 ├── Fabrication/                    fichiers Gerber et de perçage pour JLCPCB (zip prêt à envoyer)
-└── Docs/                           schéma PDF, nomenclature
+└── Docs/                           schéma PDF, nomenclature, guide d'utilisation
 ```
 
 ## Programme
@@ -65,12 +65,14 @@ Les tableaux de consigne de la version A (voir `Calculs tableaux de consigne.xls
 **À vérifier** : cette correspondance suppose que le DS3231 de la version A était à UTC+2 (soleil plein sud vers 13 h 30 à l'heure de l'horloge). S'il était à UTC+1, mettre `HEURE_PREMIERE_CONSIGNE` à `6` et `HEURE_INIT` à `5`.
 
 ### Page web et réseau
+Pour l'utilisateur, un guide concis est dans [Docs/Guide_utilisateur.md](Docs/Guide_utilisateur.md).
+
 `http://panneau-solaire.local`, ou l'adresse IP indiquée dans le journal (port série au démarrage, ou box Internet). On y trouve :
 - l'heure, la position et la consigne des deux axes, l'état des moteurs ;
 - le vent mesuré et le seuil de mise en sécurité ;
 - l'état du WiFi et la date de la dernière mise à l'heure ;
 - un bandeau rouge en cas d'alarme (heure non réglée, moteur arrêté faute d'impulsions du codeur) ;
-- les boutons : réinitialiser la position, forcer ou lever la mise en sécurité, « Mettre à l'heure Internet » (NTP), **« Mettre à l'heure appareil »** : heure du téléphone ou du PC qui affiche la page (utile sans Internet) ;
+- les boutons : **« Arrêt des moteurs »** (en rouge, voir Sécurités) et « Lever l'arrêt », réinitialiser la position, forcer ou lever la mise en sécurité, « Mettre à l'heure Internet » (NTP), **« Mettre à l'heure appareil »** : heure du téléphone ou du PC qui affiche la page (utile sans Internet) ;
 - le **réglage du WiFi de la maison** : recherche des réseaux visibles, choix du réseau, mot de passe (voir plus bas) ;
 - le **journal** des 60 derniers événements (démarrage et sa cause, initialisations, vent, alarmes, WiFi, mises à l'heure).
 
@@ -78,12 +80,15 @@ Les tableaux de consigne de la version A (voir `Calculs tableaux de consigne.xls
 
 **Réglage du WiFi depuis la page** : bouton « Rechercher les réseaux », choisir le réseau, saisir le mot de passe, puis « Enregistrer et se connecter ». Le réglage est mémorisé dans l'ESP32 : il survit aux coupures de courant et aux mises à jour du programme, et il est prioritaire sur `secrets.h`. Si le panneau est sur le point d'accès de secours, celui-ci reste ouvert pendant l'essai, puis se ferme dès la connexion réussie : la page est alors sur `http://panneau-solaire.local`. En cas d'échec (mauvais mot de passe), le point d'accès rouvre au bout d'1 minute. « Revenir à secrets.h » efface le réglage de la page. Le mot de passe WiFi n'est jamais renvoyé par la page. Sur le point d'accès sans mot de passe (`AP_MOT_DE_PASSE` vide), il circule en clair : préférez un `AP_MOT_DE_PASSE`.
 
-**LED d'état orange D6** sur la carte (GPIO 2 ; le DevKitC n'a pas de LED utilisateur) : fixe = connecté au WiFi, clignotement lent = point d'accès de secours, clignotement rapide = alarme (voir la page).
+**LED d'état orange D6** sur la carte (GPIO 2 ; le DevKitC n'a pas de LED utilisateur) : fixe = connecté au WiFi, clignotement lent = point d'accès de secours, clignotement rapide = alarme ou arrêt des moteurs (voir la page).
 
 **Port série** (115200 bauds) : traces détaillées (positions, mouvements, vent, événements). Il ne reçoit plus de commandes.
 
 ### Sécurités
+- **Arrêt des moteurs** (bouton rouge de la page) : les relais retombent dès la réception de la commande et aucun moteur ne peut redémarrer, ni pour le suivi, ni pour une initialisation, ni pour la **mise en sécurité vent** (le vent reste mesuré et noté au journal). L'arrêt est mémorisé dans l'ESP32 : il reste actif après une coupure de courant ou un redémarrage. Seul « Lever l'arrêt » (avec confirmation) le supprime ; le fonctionnement reprend alors là où il en était : suivi (les codeurs ont continué à compter), initialisation recommencée depuis le début, ou montée en sécurité si le vent l'exige. Bandeau rouge sur la page, LED D6 en clignotement rapide.
+  **Ce n'est pas un arrêt d'urgence** : il dépend du WiFi, de l'ESP32 et du programme, et ne protège pas contre un relais collé. Pour intervenir sur la structure, câblez un coup-de-poing d'arrêt d'urgence en série dans l'alimentation 12 V des moteurs.
 - **Heure** : chaque lecture du DS3231 est contrôlée (date plausible, pas de saut non confirmé). Sans heure valide pendant 5 s, ou si l'heure n'a jamais été réglée (pile vide), les moteurs s'arrêtent ; seule la mise en sécurité vent reste active. Le suivi reprend dès que l'heure redevient valide (NTP ou bouton de la page).
+- **Vent pendant l'initialisation** : si la mise en sécurité se déclenche pendant le retour en butée basse (au démarrage, à l'initialisation quotidienne ou après le bouton), l'initialisation est abandonnée : l'azimut s'arrête et l'élévation monte en sens plus jusqu'à son fin de course haut (pendant `DELAI_INIT`, sans codeur). Une nouvelle initialisation est lancée automatiquement à la fin de la mise en sécurité (délai écoulé ou bouton « Lever la sécurité »). Pendant une mise en sécurité, le bouton d'initialisation de la page ne descend plus le panneau : l'initialisation est reportée à la fin de la sécurité.
 - **Codeurs** : un moteur qui tourne 30 s (`DELAI_SANS_IMPULSION`) sans impulsion de son codeur est arrêté et une alarme s'affiche. Il reste arrêté jusqu'à la prochaine initialisation (quotidienne ou bouton). **Ajustez ce délai** à la vitesse réelle de vos moteurs : il doit dépasser nettement le temps d'un pas (3,6°).
 
 ### Seuil de vent

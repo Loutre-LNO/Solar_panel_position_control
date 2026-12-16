@@ -23,9 +23,11 @@
 // - Réseau WiFi de la maison réglable depuis la page web (mémorisé dans l'ESP32)
 // - Toutes les heures en UTC (pas de changement d'heure); mise à l'heure par NTP ou depuis la page web (le DS3231 garde l'heure sans WiFi)
 // - Mise à jour du programme par WiFi (OTA) depuis l'IDE Arduino
-// - Initialisation sans redémarrage, sans bloquer le programme
+// - Initialisation sans redémarrage, sans bloquer le programme; interrompue par la mise en sécurité vent et reprise ensuite
 // - Codeurs lus dans une tâche dédiée (pas de pas perdu si la boucle principale est occupée)
 // - Arrêt d'un moteur qui tourne sans recevoir d'impulsion de son codeur
+// - Bouton "Arrêt des moteurs" sur la page web: aucun mouvement (même la sécurité vent) jusqu'à sa levée, mémorisé en cas de redémarrage.
+//   Ce n'est pas un arrêt d'urgence: il dépend du WiFi et du programme (prévoir un coup-de-poing sur l'alimentation 12 V des moteurs)
 // - Moteurs arrêtés si l'heure lue sur le DS3231 est incohérente ou non réglée
 // - Journal des derniers événements sur la page web, traces détaillées sur le port série
 //
@@ -129,6 +131,8 @@
 #define ETAT_NORMAL         0        // Suivi des consignes
 #define ETAT_INIT_RETOUR    1        // Initialisation: moteurs en sens moins jusqu'aux butées
 #define ETAT_INIT_PAUSE     2        // Initialisation: arrêt avant reprise du suivi
+#define ETAT_SECU_MONTEE    3        // Vent pendant l'initialisation: élévation en sens plus jusqu'à la butée haute (position des codeurs inconnue)
+#define ETAT_SECU_ATTENTE   4        // Elévation en butée haute: attente de la fin de la mise en sécurité, puis nouvelle initialisation
 
 // Variables
 bool doInit;                         // Flag pour indiquer si on doit faire une initialisation
@@ -148,6 +152,7 @@ unsigned int dureeDepassement;       // Nb de secondes depuis lesquelles le vent
 unsigned long delaiSecurite;         // Nb de secondes pendant lesquelles le panneau doit encore rester en sécurité
 bool defautAzimut;                   // Moteur azimut arrêté: aucune impulsion du codeur (levé par une initialisation)
 bool defautElevation;                // Moteur élévation arrêté: aucune impulsion du codeur (levé par une initialisation)
+bool arretManuel;                    // Arrêt des moteurs demandé depuis la page web: aucun moteur ne peut démarrer (mémorisé en flash)
 int azimutTrace;                     // Dernière position azimut envoyée sur le port série
 int elevationTrace;                  // Dernière position élévation envoyée sur le port série
 
@@ -299,6 +304,12 @@ void setup()
     evenement(F("Horloge DS3231 introuvable sur le bus I2C"));
   else if (rtc.lostPower())
     evenement(F("Horloge DS3231 arrêtée (pile vide ou retirée): heure à régler par NTP ou depuis la page web"));
+  // Arrêt des moteurs mémorisé avant le redémarrage: il reste actif (l'initialisation attendra sa levée)
+  memoire.begin("arret", true);
+  arretManuel = memoire.getBool("actif", false);
+  memoire.end();
+  if (arretManuel)
+    evenement(F("Arrêt des moteurs toujours actif: à lever depuis la page web"));
   // Lecture des codeurs dans une tâche dédiée, plus prioritaire que loop()
   xTaskCreatePinnedToCore(tacheCodeurs, "codeurs", 2048, NULL, 2, NULL, ARDUINO_RUNNING_CORE);
   // Comptage de l'anémomètre par interruption sur chaque changement d'état
@@ -345,6 +356,10 @@ void traitementSeconde()
       evenement(F("Fin de la mise en sécurité vent"));
   }
   surveilleCodeurs();
+  // Vent pendant le retour en butée de l'initialisation: on l'abandonne pour mettre le panneau en sécurité
+  // (pendant la pause de fin d'initialisation, on la laisse finir: la position des codeurs sera connue 4 s plus tard)
+  if ((etat == ETAT_INIT_RETOUR) && (delaiSecurite > 0))
+    abandonneInit();
 
   // Initialisation quotidienne à heure fixe
   if (horlogeValide && (t.hour() == HEURE_INIT) && (t.minute() == 0) && (t.day() != jourDerniereInit))
@@ -596,11 +611,20 @@ void IRAM_ATTR isrAnemometre()
   portEXIT_CRITICAL_ISR(&muxAnemometre);
 }
 
+// ------------------------------------------------------------------
+// Commandes des moteurs. Arrêt manuel actif: les fonctions de mise en
+// marche ne font rien, quel que soit l'appelant (suivi, initialisation,
+// sécurité vent). L'appelant voit le moteur toujours à l'arrêt et
+// réessaie: le mouvement reprend tout seul à la levée de l'arrêt.
+// ------------------------------------------------------------------
+
 // -------------------------------
 // Rotation du moteur Azimut Moins
 // -------------------------------
 void moteurAzimutMoins()
 {
+  if (arretManuel)
+    return;
   if ((millis() - lastMvtA) >= DELAI_MVTA)
   {
     trace(F("MVT A -"));
@@ -616,6 +640,8 @@ void moteurAzimutMoins()
 // -------------------------------
 void moteurAzimutPlus()
 {
+  if (arretManuel)
+    return;
   if ((millis() - lastMvtA) >= DELAI_MVTA)
   {
     trace(F("MVT A +"));
@@ -643,6 +669,8 @@ void moteurAzimutStop()
 // ----------------------------------
 void moteurElevationMoins()
 {
+  if (arretManuel)
+    return;
   if ((millis() - lastMvtE) >= DELAI_MVTE)
   {
     trace(F("MVT E -"));
@@ -658,6 +686,8 @@ void moteurElevationMoins()
 // ---------------------------------
 void moteurElevationPlus()
 {
+  if (arretManuel)
+    return;
   if ((millis() - lastMvtE) >= DELAI_MVTE)
   {
     trace(F("MVT E +"));
@@ -744,6 +774,47 @@ void gereInit()
       evenement(F("Fin de l'initialisation"));
     }
   }
+  else if ((etat == ETAT_SECU_MONTEE) || (etat == ETAT_SECU_ATTENTE))
+  {
+    if (delaiSecurite == 0)
+    {
+      // Fin de la mise en sécurité (délai écoulé ou levée depuis la page): la position est inconnue -> nouvelle initialisation
+      lanceInit();
+      return;
+    }
+    if (etat == ETAT_SECU_MONTEE)
+    {
+      // Elévation en sens plus sans codeur: le fin de course haut du moteur l'arrête.
+      // Le relais est retombé après DELAI_INIT, compté à partir du démarrage du moteur.
+      if (moteurElevation != MOTEUR_PLUS)
+      {
+        moteurElevationPlus();
+        if (moteurElevation == MOTEUR_PLUS)
+          debutEtat = millis();
+      }
+      else if (millis() - debutEtat >= DELAI_INIT)
+      {
+        moteurElevationStop();
+        etat = ETAT_SECU_ATTENTE;
+        trace(F("Elévation en butée haute"));
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
+// Vent pendant le retour en butée: l'initialisation est abandonnée, le
+// panneau monte en butée haute et une nouvelle initialisation sera faite
+// à la fin de la mise en sécurité
+// ---------------------------------------------------------------------
+void abandonneInit()
+{
+  evenement(F("Initialisation interrompue par le vent: élévation en butée haute"));   // Texte court: LONGUEUR_EVENEMENT
+  doInit = true;
+  moteurAzimutStop();
+  moteurElevationStop();          // Arrêt avant l'inversion de sens (DELAI_MVTE respecté par moteurElevationPlus)
+  etat = ETAT_SECU_MONTEE;
+  debutEtat = millis();
 }
 
 // ---------------------------------------------------------------
@@ -754,8 +825,36 @@ String executeCommande(const String &c)
 {
   if (c == "INIT")
   {
+    if (delaiSecurite > 0)
+    {
+      // Le retour en butée basse annulerait la mise en sécurité
+      doInit = true;
+      evenement(F("Initialisation (page web) reportée à la fin de la sécurité vent"));
+      return F("Initialisation reportée à la fin de la mise en sécurité");
+    }
     lanceInit();
+    if (arretManuel)
+      return F("Initialisation lancée: elle démarrera à la levée de l'arrêt des moteurs");
     return F("Initialisation lancée");
+  }
+  else if (c == "ARRET")
+  {
+    // Relais retombés tout de suite, sans attendre le traitement suivant
+    moteurAzimutStop();
+    moteurElevationStop();
+    if (arretManuel)
+      return F("Arrêt des moteurs déjà actif");
+    memoriseArret(true);
+    evenement(F("ARRÊT DES MOTEURS depuis la page web"));
+    return F("Moteurs arrêtés: aucun mouvement jusqu'à la levée de l'arrêt");
+  }
+  else if (c == "FINARRET")
+  {
+    if (!arretManuel)
+      return F("Aucun arrêt des moteurs en cours");
+    memoriseArret(false);
+    evenement(F("Arrêt des moteurs levé depuis la page web"));
+    return F("Arrêt levé: reprise du fonctionnement");
   }
   else if (c == "SECU")
   {
@@ -778,6 +877,19 @@ String executeCommande(const String &c)
     return F("Mise à l'heure demandée");
   }
   return "";
+}
+
+// ------------------------------------------------------------------
+// Arrêt des moteurs: mémorisé dans la flash de l'ESP32, pour qu'un
+// redémarrage (coupure de courant, watchdog) ne remette pas les
+// moteurs en marche
+// ------------------------------------------------------------------
+void memoriseArret(bool actif)
+{
+  arretManuel = actif;
+  memoire.begin("arret", false);
+  memoire.putBool("actif", actif);
+  memoire.end();
 }
 
 // ----------------------------------------
@@ -1207,7 +1319,7 @@ String etatJson()
   else
     wifi = "Connexion en cours";
 
-  const char *texteEtat = etat != ETAT_NORMAL ? "Initialisation" : (delaiSecurite > 0 ? "Sécurité vent" : "Suivi du soleil");
+  const char *texteEtat = arretManuel ? "Arrêt des moteurs" : (delaiSecurite > 0 ? "Sécurité vent" : (etat != ETAT_NORMAL ? "Initialisation" : "Suivi du soleil"));
   char json[256];
   snprintf(json, sizeof(json),
     "{\"heureValide\":%s,\"date\":\"%02d/%02d/%04d\",\"heure\":\"%02d:%02d:%02d\","
@@ -1222,6 +1334,7 @@ String etatJson()
     nbImpulsionsAnemometreAff, SEUIL_SECURITE, delaiSecurite, texteEtat, millis() / 1000,
     strlen(WEB_MOT_DE_PASSE) ? "true" : "false");
   r += json;
+  r += "\"arret\":" + String(arretManuel ? "true" : "false") + ",";
   r += "\"wifi\":\"" + jsonTexte(wifi) + "\",\"reseau\":\"" + jsonTexte(wifiSsid) + "\",\"reseauPage\":" + (wifiDepuisPage ? "true" : "false") + ",\"synchro\":\"" + jsonTexte(derniereSynchro) + "\",\"alarmes\":\"" + jsonTexte(alarmes) + "\"}";
   return r;
 }
@@ -1247,13 +1360,13 @@ void demarreWatchdog()
 }
 
 // -------------------------------------------------------------
-// LED d'état D6 (sur la carte): alarme = clignotement rapide, WiFi
+// LED d'état D6 (sur la carte): alarme ou arrêt des moteurs = clignotement rapide, WiFi
 // connecté = fixe, point d'accès = clignotement lent, sinon éteinte
 // -------------------------------------------------------------
 void gereLedEtat()
 {
   bool allumee;
-  if (!horlogeValide || defautAzimut || defautElevation)
+  if (!horlogeValide || defautAzimut || defautElevation || arretManuel)
     allumee = (millis() / 150) % 2;
   else if (wifiConnecte)
     allumee = true;

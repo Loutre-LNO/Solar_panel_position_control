@@ -37,6 +37,9 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   .bandeau { display:none; margin:0 20px 14px; padding:12px 16px; border-radius:10px; color:#fff; font-weight:600; }
   #bandeauAlarme { background:var(--alerte); }
   #bandeauSecu { background:var(--attention); }
+  #bandeauArret { background:var(--alerte); }
+  button.arret { background:var(--alerte); border-color:var(--alerte); color:#fff; font-weight:600; }
+  button.arret:hover:not(:disabled) { border-color:var(--texte); color:#fff; }
   button { font:inherit; display:block; width:100%; padding:10px 14px; margin:8px 0 0; border-radius:8px; border:1px solid var(--discret); background:transparent; color:var(--texte); cursor:pointer; }
   button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
   button:disabled { opacity:.45; cursor:not-allowed; }
@@ -55,6 +58,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   <h1>Panneau solaire</h1>
   <span id="horloge">--/--/---- --:--:--</span>
 </header>
+<div class="bandeau" id="bandeauArret">Arrêt des moteurs actif : aucun mouvement, même en cas de vent, jusqu'à « Lever l'arrêt »</div>
 <div class="bandeau" id="bandeauAlarme"></div>
 <div class="bandeau" id="bandeauSecu">Mise en sécurité vent : <span id="secu"></span></div>
 <main>
@@ -84,6 +88,8 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   </section>
   <section>
     <h2>Commandes</h2>
+    <button class="cmd arret" id="btnArret" onclick="commande('ARRET')">Arrêt des moteurs</button>
+    <button class="cmd" id="btnFinArret" hidden onclick="leveArret()">Lever l'arrêt</button>
     <button class="cmd" onclick="commande('INIT')">Réinitialiser la position</button>
     <button class="cmd" onclick="commande('SECU')">Mettre en sécurité</button>
     <button class="cmd" onclick="commande('FINSECU')">Lever la sécurité</button>
@@ -141,6 +147,9 @@ async function rafraichir() {
     $("uptime").textContent = duree(e.uptime);
     $("bandeauAlarme").style.display = e.alarmes ? "block" : "none";
     $("bandeauAlarme").textContent = e.alarmes;
+    $("bandeauArret").style.display = e.arret ? "block" : "none";
+    $("btnArret").hidden = e.arret;
+    $("btnFinArret").hidden = !e.arret;
     $("bandeauSecu").style.display = e.securite > 0 ? "block" : "none";
     $("secu").textContent = duree(e.securite).replace(/^0 h /, "") + " restantes";
     document.querySelectorAll(".cmd").forEach(b => b.disabled = !e.commandes);
@@ -167,6 +176,10 @@ async function envoyer(url, donnees, zone = "message") {
   rafraichirJournal();
 }
 function commande(c) { envoyer("/commande", { c }); }
+function leveArret() {
+  if (confirm("Lever l'arrêt des moteurs ?\n\nLe panneau reprendra aussitôt ses mouvements (suivi, initialisation ou mise en sécurité vent)."))
+    commande("FINARRET");
+}
 function regleHeure() {
   const utc = Math.floor(Date.now() / 1000);
   const affiche = new Date(utc * 1000).toISOString().slice(0, 19).replace("T", " ");
