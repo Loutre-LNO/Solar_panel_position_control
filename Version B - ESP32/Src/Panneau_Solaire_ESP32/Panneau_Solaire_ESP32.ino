@@ -773,7 +773,7 @@ String executeCommande(const String &c)
   else if (c == "NTP")
   {
     if (!wifiConnecte)
-      return F("Pas de connexion Internet: utiliser « Régler l'heure »");
+      return F("Pas de connexion Internet: utiliser « Mettre à l'heure appareil »");
     sntp_restart();
     return F("Mise à l'heure demandée");
   }

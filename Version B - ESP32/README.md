@@ -70,7 +70,7 @@ Les tableaux de consigne de la version A (voir `Calculs tableaux de consigne.xls
 - le vent mesuré et le seuil de mise en sécurité ;
 - l'état du WiFi et la date de la dernière mise à l'heure ;
 - un bandeau rouge en cas d'alarme (heure non réglée, moteur arrêté faute d'impulsions du codeur) ;
-- les boutons : réinitialiser la position, forcer ou lever la mise en sécurité, mettre à l'heure par Internet, **régler l'heure sur celle du téléphone ou du PC** (utile sans Internet) ;
+- les boutons : réinitialiser la position, forcer ou lever la mise en sécurité, « Mettre à l'heure Internet » (NTP), **« Mettre à l'heure appareil »** : heure du téléphone ou du PC qui affiche la page (utile sans Internet) ;
 - le **réglage du WiFi de la maison** : recherche des réseaux visibles, choix du réseau, mot de passe (voir plus bas) ;
 - le **journal** des 60 derniers événements (démarrage et sa cause, initialisations, vent, alarmes, WiFi, mises à l'heure).
 

@@ -21,6 +21,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     :root { --fond:#111318; --carte:#1b1e25; --texte:#e7e9ee; --discret:#9aa1ad; --accent:#f59e0b; --ok:#4ade80; --alerte:#f87171; --attention:#fbbf24; }
   }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fond); color:var(--texte); }
   header { padding:16px 20px; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
   h1 { font-size:1.25rem; margin:0; }
@@ -36,13 +37,14 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   .bandeau { display:none; margin:0 20px 14px; padding:12px 16px; border-radius:10px; color:#fff; font-weight:600; }
   #bandeauAlarme { background:var(--alerte); }
   #bandeauSecu { background:var(--attention); }
-  button { font:inherit; padding:10px 14px; margin:4px 6px 4px 0; border-radius:8px; border:1px solid var(--discret); background:transparent; color:var(--texte); cursor:pointer; }
+  button { font:inherit; display:block; width:100%; padding:10px 14px; margin:8px 0 0; border-radius:8px; border:1px solid var(--discret); background:transparent; color:var(--texte); cursor:pointer; }
   button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
   button:disabled { opacity:.45; cursor:not-allowed; }
   #message { min-height:1.2em; color:var(--discret); font-size:.9rem; margin-top:6px; }
   label { display:block; font-size:.85rem; color:var(--discret); margin:8px 0 4px; }
   input { font:inherit; width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--discret); background:transparent; color:var(--texte); }
-  input:disabled { opacity:.45; }
+  select { font:inherit; width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--discret); background:var(--carte); color:var(--texte); }
+  input:disabled, select:disabled { opacity:.45; }
   .options { display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--discret); margin-top:6px; }
   .options input { width:auto; }
   #journal { margin:0; max-height:320px; overflow:auto; font:.85rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; }
@@ -85,16 +87,17 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     <button class="cmd" onclick="commande('INIT')">Réinitialiser la position</button>
     <button class="cmd" onclick="commande('SECU')">Mettre en sécurité</button>
     <button class="cmd" onclick="commande('FINSECU')">Lever la sécurité</button>
-    <button class="cmd" onclick="commande('NTP')">Heure par Internet</button>
-    <button class="cmd" onclick="regleHeure()">Régler l'heure sur cet appareil</button>
+    <button class="cmd" onclick="commande('NTP')">Mettre à l'heure Internet</button>
+    <button class="cmd" onclick="regleHeure()">Mettre à l'heure appareil</button>
     <div id="message"></div>
   </section>
   <section>
     <h2>WiFi de la maison</h2>
     <div class="ligne"><span class="discret">Réseau enregistré</span><span id="reseau">--</span></div>
+    <label for="listeReseaux" id="labelListe" hidden>Réseaux trouvés</label>
+    <select class="cmd" id="listeReseaux" hidden onchange="if (this.value) $('ssid').value = this.value"></select>
     <label for="ssid">Nom du réseau</label>
-    <input class="cmd" id="ssid" list="listeReseaux" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <datalist id="listeReseaux"></datalist>
+    <input class="cmd" id="ssid" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
     <label for="mdp">Mot de passe</label>
     <input class="cmd" id="mdp" type="password" maxlength="63" autocomplete="new-password">
     <div class="options"><input type="checkbox" id="voir" onchange="$('mdp').type = this.checked ? 'text' : 'password'"><label for="voir" style="margin:0">Afficher le mot de passe</label></div>
@@ -180,14 +183,12 @@ async function rechercheReseaux() {
       const l = await r.json();
       if (!l.enCours) {
         const liste = $("listeReseaux");
-        liste.replaceChildren();
+        liste.replaceChildren(new Option("— choisir un réseau —", ""));
         l.reseaux.sort((a, b) => b.rssi - a.rssi).forEach(x => {
-          const o = document.createElement("option");
-          o.value = x.ssid;
-          o.label = x.rssi + " dBm" + (x.protege ? "" : ", ouvert");
-          liste.appendChild(o);
+          liste.appendChild(new Option(x.ssid + " — " + x.rssi + " dBm" + (x.protege ? "" : ", ouvert"), x.ssid));
         });
-        $("messageWifi").textContent = l.reseaux.length + " réseau(x) trouvé(s) : cliquer dans « Nom du réseau » pour choisir";
+        liste.hidden = $("labelListe").hidden = l.reseaux.length === 0;
+        $("messageWifi").textContent = l.reseaux.length + " réseau(x) trouvé(s)" + (l.reseaux.length ? " : choisir dans « Réseaux trouvés »" : "");
         break;
       }
       await new Promise(f => setTimeout(f, 1000));
