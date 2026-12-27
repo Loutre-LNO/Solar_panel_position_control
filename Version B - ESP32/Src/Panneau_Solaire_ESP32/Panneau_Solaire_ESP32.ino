@@ -149,7 +149,14 @@ unsigned long lastMvtE;              // Horodatage dernier mouvement en élévat
 unsigned long dernierTick;           // Horodatage du dernier traitement "chaque seconde"
 unsigned int nbImpulsionsAnemometreAff; // Nb Impulsions envoyées par l'anémomètre pour affichage
 unsigned int dureeDepassement;       // Nb de secondes depuis lesquelles le vent a dépassé le seuil
-unsigned long delaiSecurite;         // Nb de secondes pendant lesquelles le panneau doit encore rester en sécurité
+// Nb de secondes pendant lesquelles le panneau doit encore rester en sécurité.
+// En mémoire RTC non effacée au démarrage: la mise en sécurité survit à un redémarrage
+// logiciel (bouton de la page, watchdog, plantage), mais pas à une coupure de courant.
+RTC_NOINIT_ATTR unsigned long delaiSecurite;
+RTC_NOINIT_ATTR uint32_t cleSecuriteRtc;  // Vaut CLE_SECURITE_RTC si delaiSecurite a été écrit depuis la mise sous tension
+#define CLE_SECURITE_RTC    0x5EC0A1E5
+bool redemarrageDemande;             // Redémarrage demandé depuis la page web (fait un peu plus tard, après la réponse)
+unsigned long momentRedemarrage;
 bool defautAzimut;                   // Moteur azimut arrêté: aucune impulsion du codeur (levé par une initialisation)
 bool defautElevation;                // Moteur élévation arrêté: aucune impulsion du codeur (levé par une initialisation)
 bool arretManuel;                    // Arrêt des moteurs demandé depuis la page web: aucun moteur ne peut démarrer (mémorisé en flash)
@@ -280,7 +287,8 @@ void setup()
   doInit = false;
   jourDerniereInit = -1;
   dureeDepassement = 0;
-  delaiSecurite = 0;
+  delaiSecurite = securiteConservee();
+  redemarrageDemande = false;
   defautAzimut = false;
   defautElevation = false;
   azimutTrace = MIN_AZIMUT;
@@ -310,6 +318,8 @@ void setup()
   memoire.end();
   if (arretManuel)
     evenement(F("Arrêt des moteurs toujours actif: à lever depuis la page web"));
+  if (delaiSecurite > 0)
+    evenement("Mise en sécurité vent conservée après le redémarrage (" + String((delaiSecurite + 59) / 60) + " min restantes)");
   // Lecture des codeurs dans une tâche dédiée, plus prioritaire que loop()
   xTaskCreatePinnedToCore(tacheCodeurs, "codeurs", 2048, NULL, 2, NULL, ARDUINO_RUNNING_CORE);
   // Comptage de l'anémomètre par interruption sur chaque changement d'état
@@ -321,6 +331,8 @@ void setup()
   // Initialisation de la position
   dernierTick = millis();
   lanceInit();
+  if (delaiSecurite > 0)
+    abandonneInit();           // Sécurité vent en cours avant le redémarrage: pas de retour en butée basse, élévation en butée haute
 }
 
 // ----------------
@@ -616,6 +628,7 @@ void IRAM_ATTR isrAnemometre()
 // marche ne font rien, quel que soit l'appelant (suivi, initialisation,
 // sécurité vent). L'appelant voit le moteur toujours à l'arrêt et
 // réessaie: le mouvement reprend tout seul à la levée de l'arrêt.
+// Même chose entre la demande de redémarrage et le redémarrage.
 // ------------------------------------------------------------------
 
 // -------------------------------
@@ -623,7 +636,7 @@ void IRAM_ATTR isrAnemometre()
 // -------------------------------
 void moteurAzimutMoins()
 {
-  if (arretManuel)
+  if (arretManuel || redemarrageDemande)
     return;
   if ((millis() - lastMvtA) >= DELAI_MVTA)
   {
@@ -640,7 +653,7 @@ void moteurAzimutMoins()
 // -------------------------------
 void moteurAzimutPlus()
 {
-  if (arretManuel)
+  if (arretManuel || redemarrageDemande)
     return;
   if ((millis() - lastMvtA) >= DELAI_MVTA)
   {
@@ -669,7 +682,7 @@ void moteurAzimutStop()
 // ----------------------------------
 void moteurElevationMoins()
 {
-  if (arretManuel)
+  if (arretManuel || redemarrageDemande)
     return;
   if ((millis() - lastMvtE) >= DELAI_MVTE)
   {
@@ -686,7 +699,7 @@ void moteurElevationMoins()
 // ---------------------------------
 void moteurElevationPlus()
 {
-  if (arretManuel)
+  if (arretManuel || redemarrageDemande)
     return;
   if ((millis() - lastMvtE) >= DELAI_MVTE)
   {
@@ -876,6 +889,16 @@ String executeCommande(const String &c)
     sntp_restart();
     return F("Mise à l'heure demandée");
   }
+  else if (c == "REDEMARRER")
+  {
+    // Moteurs arrêtés tout de suite; le redémarrage est fait par gereReseau(), une fois la réponse partie
+    moteurAzimutStop();
+    moteurElevationStop();
+    redemarrageDemande = true;
+    momentRedemarrage = millis();
+    evenement(F("Redémarrage demandé depuis la page web"));
+    return F("Redémarrage en cours: la page se reconnectera d'elle-même");
+  }
   return "";
 }
 
@@ -1018,6 +1041,8 @@ void gereReseau()
   }
   if (changementWifi && (millis() - momentChangementWifi > 500))
     appliqueWifi();
+  if (redemarrageDemande && (millis() - momentRedemarrage > 1000))
+    ESP.restart();
   if (wifiSsid.length() && !connecte)
   {
     if (!apActif && (millis() - debutSansWifi > DELAI_AP_SECOURS))
@@ -1375,6 +1400,22 @@ void gereLedEtat()
   else
     allumee = false;
   digitalWrite(OUT_LED_ETAT, allumee ? LED_ON : LED_OFF);
+}
+
+// ----------------------------------------------------------------
+// Mise en sécurité vent à reprendre au démarrage: seulement après un
+// redémarrage logiciel (bouton de la page, watchdog, plantage), et si
+// la mémoire RTC a bien été écrite par le programme depuis la mise
+// sous tension (sinon son contenu est quelconque)
+// ----------------------------------------------------------------
+unsigned long securiteConservee()
+{
+  esp_reset_reason_t cause = esp_reset_reason();
+  bool logiciel = (cause == ESP_RST_SW) || (cause == ESP_RST_PANIC) || (cause == ESP_RST_INT_WDT)
+                  || (cause == ESP_RST_TASK_WDT) || (cause == ESP_RST_WDT);
+  bool valide = logiciel && (cleSecuriteRtc == CLE_SECURITE_RTC) && (delaiSecurite <= DELAI_SECURITE_INI);
+  cleSecuriteRtc = CLE_SECURITE_RTC;
+  return valide ? delaiSecurite : 0;
 }
 
 // --------------------------------

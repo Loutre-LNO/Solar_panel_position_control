@@ -95,6 +95,7 @@ const char PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     <button class="cmd" onclick="commande('FINSECU')">Lever la sécurité</button>
     <button class="cmd" onclick="commande('NTP')">Mettre à l'heure Internet</button>
     <button class="cmd" onclick="regleHeure()">Mettre à l'heure appareil</button>
+    <button class="cmd" onclick="redemarre()">Redémarrer le système</button>
     <div id="message"></div>
   </section>
   <section>
@@ -185,6 +186,10 @@ function regleHeure() {
   const affiche = new Date(utc * 1000).toISOString().slice(0, 19).replace("T", " ");
   if (confirm("Régler l'horloge du panneau sur " + affiche + " UTC ?"))
     envoyer("/heure", { utc });
+}
+function redemarre() {
+  if (confirm("Redémarrer le système ?\n\nLes moteurs s'arrêtent, puis le panneau refait son initialisation (retour en butée, environ 2 min). Le journal est effacé. Un arrêt des moteurs ou une mise en sécurité vent en cours restent actifs.\n\nLa page se reconnecte d'elle-même. Sur le point d'accès de secours, il peut mettre jusqu'à 1 min à rouvrir."))
+    commande("REDEMARRER");
 }
 async function rechercheReseaux() {
   $("btnRecherche").disabled = true;

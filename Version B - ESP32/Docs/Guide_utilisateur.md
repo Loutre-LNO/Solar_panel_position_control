@@ -42,6 +42,7 @@ La page demande un nom d'utilisateur et un mot de passe. Elle se met à jour tou
 | Lever la sécurité | Reprend le suivi sans attendre la fin de l'heure. |
 | Mettre à l'heure Internet | Remet l'horloge à l'heure par Internet. Cela se fait aussi tout seul, toutes les heures. |
 | Mettre à l'heure appareil | Règle l'horloge sur l'heure du téléphone ou du PC. Utile sans Internet. |
+| Redémarrer le système | Après confirmation, redémarre la carte : le panneau refait son initialisation (environ 2 min) et le journal est effacé. Un arrêt des moteurs ou une mise en sécurité vent en cours restent actifs. La page se reconnecte d'elle-même. |
 
 > ⚠️ **« Arrêt des moteurs » n'est pas un arrêt d'urgence.** Il dépend du WiFi et de l'électronique. Avant toute intervention sur la structure, **coupez l'alimentation 12 V des moteurs**.
 
